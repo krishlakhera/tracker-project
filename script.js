@@ -1,254 +1,286 @@
-const STORAGE_KEY = 'grid_tracker_data_v1';
+(() => {
+  const STORAGE_KEY = 'grid_os_tracker_v2';
+  const DAYS_COUNT = 7;
 
-const state = {
-  data: loadData(),
-  selectedDate: getDateKey(0),
-  filter: 'all'
-};
+  const $ = (sel) => document.querySelector(sel);
+  const dayStripEl = $('#dayStrip');
+  const selectedDayLabel = $('#selectedDayLabel');
+  const completedCountEl = $('#completedCount');
+  const progressFillEl = $('#progressFill');
+  const progressPercentEl = $('#progressPercent');
+  const progressTrackEl = document.querySelector('.progress-track');
+  const taskForm = $('#taskForm');
+  const taskInput = $('#taskInput');
+  const prioritySelect = $('#prioritySelect');
+  const taskListEl = $('#taskList');
+  const emptyStateEl = $('#emptyState');
+  const dayNotesEl = $('#dayNotes');
+  const saveStatusEl = $('#saveStatus');
+  const exportBtn = $('#exportBtn');
+  const importInput = $('#importInput');
+  const clearAllBtn = $('#clearAllBtn');
+  const filterBtns = document.querySelectorAll('.pill');
 
-function getDateKey(offsetDays = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
+  // Generate 7 rolling days starting from today
+  const getDays = () => {
+    const names = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    const base = new Date();
+    base.setHours(0, 0, 0, 0);
 
-function getDayMeta(offsetDays) {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return {
-    key: getDateKey(offsetDays),
-    weekday: offsetDays === 0 ? 'TODAY' : d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(),
-    dayNum: d.getDate(),
-    fullLabel: offsetDays === 0 ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+    return Array.from({ length: DAYS_COUNT }, (_, i) => {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      return {
+        key,
+        shortName: i === 0 ? 'TODAY' : names[d.getDay()],
+        label: i === 0 ? 'Today' : `${names[d.getDay()]} ${d.getDate()}`,
+        dayNum: d.getDate()
+      };
+    });
   };
-}
 
-function loadData() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-  } catch {
-    return {};
-  }
-}
+  const days = getDays();
+  let activeDayKey = days[0].key;
+  let activeFilter = 'all';
+  let noteTimer = null;
 
-function ensureDay(key) {
-  if (!state.data[key]) {
-    state.data[key] = { tasks: [], notes: '' };
-  }
-  return state.data[key];
-}
-
-function saveData(msg) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
-  const status = document.getElementById('saveStatus');
-  if (status) status.textContent = 'SAVED';
-  if (msg) showToast(msg);
-}
-
-let toastTimer;
-function showToast(message) {
-  const toast = document.getElementById('toast');
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
-}
-
-function renderDaysStrip() {
-  const strip = document.getElementById('daysStrip');
-  strip.innerHTML = '';
-
-  for (let i = 0; i < 7; i++) {
-    const meta = getDayMeta(i);
-    const dayData = ensureDay(meta.key);
-    const done = dayData.tasks.filter(t => t.done).length;
-    const total = dayData.tasks.length;
-
-    const btn = document.createElement('button');
-    btn.className = `day-pill ${meta.key === state.selectedDate ? 'active' : ''}`;
-    btn.innerHTML = `
-      <span class="day-name">${meta.weekday}</span>
-      <span class="day-num">${meta.dayNum}</span>
-      <span class="day-count">${total ? `${done}/${total}` : '—'}</span>
-    `;
-    btn.addEventListener('click', () => {
-      state.selectedDate = meta.key;
-      renderAll();
-    });
-    strip.appendChild(btn);
-  }
-}
-
-function renderTasks() {
-  const list = document.getElementById('taskList');
-  const empty = document.getElementById('emptyState');
-  const dayData = ensureDay(state.selectedDate);
-
-  const filtered = dayData.tasks.filter(t => {
-    if (state.filter === 'active') return !t.done;
-    if (state.filter === 'done') return t.done;
-    return true;
-  });
-
-  list.innerHTML = '';
-  empty.style.display = filtered.length ? 'none' : 'block';
-
-  filtered.forEach(task => {
-    const li = document.createElement('li');
-    li.className = `task-item ${task.done ? 'done' : ''}`;
-
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.className = 'task-check';
-    checkbox.checked = task.done;
-    checkbox.addEventListener('change', () => {
-      task.done = checkbox.checked;
-      saveData();
-      renderAll();
-    });
-
-    const textSpan = document.createElement('span');
-    textSpan.className = 'task-text';
-    textSpan.textContent = task.text;
-
-    const badge = document.createElement('span');
-    badge.className = `priority-badge prio-${task.priority}`;
-    badge.textContent = task.priority;
-
-    const editBtn = document.createElement('button');
-    editBtn.className = 'icon-btn';
-    editBtn.textContent = 'Edit';
-    editBtn.addEventListener('click', () => {
-      const updated = prompt('Edit task:', task.text);
-      if (updated !== null && updated.trim() !== '') {
-        task.text = updated.trim();
-        saveData('Task updated');
-        renderTasks();
-      }
-    });
-
-    const delBtn = document.createElement('button');
-    delBtn.className = 'icon-btn del';
-    delBtn.textContent = '✕';
-    delBtn.addEventListener('click', () => {
-      dayData.tasks = dayData.tasks.filter(t => t.id !== task.id);
-      saveData('Task deleted');
-      renderAll();
-    });
-
-    li.append(checkbox, textSpan, badge, editBtn, delBtn);
-    list.appendChild(li);
-  });
-}
-
-function renderStatsAndNotes() {
-  const dayData = ensureDay(state.selectedDate);
-  const done = dayData.tasks.filter(t => t.done).length;
-  const total = dayData.tasks.length;
-  const pct = total ? Math.round((done / total) * 100) : 0;
-
-  let label = state.selectedDate;
-  for (let i = 0; i < 7; i++) {
-    const meta = getDayMeta(i);
-    if (meta.key === state.selectedDate) label = meta.fullLabel;
-  }
-
-  document.getElementById('selectedDayLabel').textContent = label;
-  document.getElementById('progressText').textContent = `${done} / ${total}`;
-  document.getElementById('progressFill').style.width = `${pct}%`;
-
-  const notesEl = document.getElementById('dayNotes');
-  if (notesEl.value !== dayData.notes) {
-    notesEl.value = dayData.notes || '';
-  }
-}
-
-function renderAll() {
-  renderDaysStrip();
-  renderTasks();
-  renderStatsAndNotes();
-}
-
-document.getElementById('taskForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const input = document.getElementById('taskInput');
-  const priority = document.getElementById('prioritySelect').value;
-  const text = input.value.trim();
-  if (!text) return;
-
-  ensureDay(state.selectedDate).tasks.unshift({
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    text,
-    priority,
-    done: false
-  });
-  input.value = '';
-  saveData('Task added');
-  renderAll();
-});
-
-document.getElementById('dayNotes').addEventListener('input', (e) => {
-  ensureDay(state.selectedDate).notes = e.target.value;
-  saveData();
-});
-
-document.getElementById('filterPills').addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-filter]');
-  if (!btn) return;
-  state.filter = btn.dataset.filter;
-  document.querySelectorAll('#filterPills .pill').forEach(p => p.classList.remove('active'));
-  btn.classList.add('active');
-  renderTasks();
-});
-
-document.getElementById('exportBtn').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `grid-tracker-backup-${getDateKey(0)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  showToast('Backup downloaded');
-});
-
-document.getElementById('importInput').addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
+  const loadState = () => {
     try {
-      const parsed = JSON.parse(reader.result);
-      if (typeof parsed === 'object' && parsed !== null) {
-        state.data = parsed;
-        saveData('Backup restored');
-        renderAll();
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+
+    // Starter sample data for today
+    return {
+      [days[0].key]: {
+        tasks: [
+          { id: crypto.randomUUID(), text: 'Watch 2 lectures of DSA with Python', priority: 'high', done: false },
+          { id: crypto.randomUUID(), text: 'Watch 2 lectures of Digital Marketing', priority: 'high', done: false }
+        ],
+        notes: ''
       }
-    } catch {
-      showToast('Invalid JSON file');
-    }
+    };
   };
-  reader.readAsText(file);
-  e.target.value = '';
-});
 
-const modal = document.getElementById('confirmModal');
-document.getElementById('resetBtn').addEventListener('click', () => modal.classList.remove('hidden'));
-document.getElementById('modalCancel').addEventListener('click', () => modal.classList.add('hidden'));
-document.getElementById('modalConfirm').addEventListener('click', () => {
-  state.data = {};
-  saveData('All data cleared');
-  modal.classList.add('hidden');
-  renderAll();
-});
+  let state = loadState();
 
-renderAll();
+  const ensureDay = (key) => {
+    if (!state[key]) state[key] = { tasks: [], notes: '' };
+    return state[key];
+  };
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  const saveState = () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  };
+
+  const renderDayStrip = () => {
+    dayStripEl.innerHTML = '';
+    days.forEach((day) => {
+      const data = ensureDay(day.key);
+      const total = data.tasks.length;
+      const done = data.tasks.filter((t) => t.done).length;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `day-card${day.key === activeDayKey ? ' active' : ''}`;
+      btn.innerHTML = `
+        <span class="day-name">${day.shortName}</span>
+        <span class="day-num">${day.dayNum}</span>
+        <span class="day-ratio${total > 0 ? ' has-tasks' : ''}">${total > 0 ? `${done}/${total}` : '—'}</span>
+      `;
+      btn.addEventListener('click', () => {
+        activeDayKey = day.key;
+        render();
+      });
+      dayStripEl.appendChild(btn);
+    });
+  };
+
+  const renderStats = () => {
+    const dayObj = days.find((d) => d.key === activeDayKey);
+    const data = ensureDay(activeDayKey);
+    const total = data.tasks.length;
+    const done = data.tasks.filter((t) => t.done).length;
+    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+
+    selectedDayLabel.textContent = dayObj ? dayObj.label : 'Today';
+    completedCountEl.textContent = `${done} / ${total}`;
+    progressFillEl.style.width = `${pct}%`;
+    progressPercentEl.textContent = `${pct}%`;
+    progressTrackEl.setAttribute('aria-valuenow', String(pct));
+  };
+
+  const renderTasks = () => {
+    const data = ensureDay(activeDayKey);
+    const filtered = data.tasks.filter((t) => {
+      if (activeFilter === 'active') return !t.done;
+      if (activeFilter === 'done') return t.done;
+      return true;
+    });
+
+    taskListEl.innerHTML = '';
+    emptyStateEl.hidden = filtered.length > 0;
+
+    filtered.forEach((task) => {
+      const li = document.createElement('li');
+      li.className = `task-item${task.done ? ' done' : ''}`;
+
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.className = 'task-check';
+      check.checked = task.done;
+      check.addEventListener('change', () => {
+        task.done = check.checked;
+        saveState();
+        render();
+      });
+
+      const span = document.createElement('span');
+      span.className = 'task-text';
+      span.textContent = task.text;
+
+      const badge = document.createElement('span');
+      badge.className = `priority-badge priority-${task.priority}`;
+      badge.textContent = task.priority;
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'task-action';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => {
+        const updated = prompt('Edit task:', task.text);
+        if (updated !== null && updated.trim()) {
+          task.text = updated.trim();
+          saveState();
+          renderTasks();
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'task-action delete';
+      delBtn.textContent = '×';
+      delBtn.setAttribute('aria-label', 'Delete task');
+      delBtn.addEventListener('click', () => {
+        data.tasks = data.tasks.filter((t) => t.id !== task.id);
+        saveState();
+        render();
+      });
+
+      li.append(check, span, badge, editBtn, delBtn);
+      taskListEl.appendChild(li);
+    });
+  };
+
+  const renderNotes = () => {
+    const data = ensureDay(activeDayKey);
+    dayNotesEl.value = data.notes || '';
+  };
+
+  const render = () => {
+    renderDayStrip();
+    renderStats();
+    renderTasks();
+    renderNotes();
+  };
+
+  // Add Task
+  taskForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = taskInput.value.trim();
+    if (!text) return;
+
+    ensureDay(activeDayKey).tasks.unshift({
+      id: crypto.randomUUID(),
+      text,
+      priority: prioritySelect.value,
+      done: false
+    });
+    taskInput.value = '';
+    saveState();
+    render();
   });
-}
+
+  // Filters
+  filterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      filterBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeFilter = btn.dataset.filter;
+      renderTasks();
+    });
+  });
+
+  // Debounced Notes Autosave
+  dayNotesEl.addEventListener('input', () => {
+    saveStatusEl.textContent = 'SAVING...';
+    saveStatusEl.classList.add('saving');
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+      ensureDay(activeDayKey).notes = dayNotesEl.value;
+      saveState();
+      saveStatusEl.textContent = 'SAVED';
+      saveStatusEl.classList.remove('saving');
+    }, 350);
+  });
+
+  // Export JSON
+  exportBtn.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `grid-os-backup-${days[0].key}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Import JSON
+  importInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (typeof parsed === 'object' && parsed !== null) {
+          state = parsed;
+          saveState();
+          render();
+        }
+      } catch {
+        alert('Invalid JSON backup file.');
+      }
+    };
+    reader.readAsText(file);
+    importInput.value = '';
+  });
+
+  // Clear All
+  clearAllBtn.addEventListener('click', () => {
+    if (confirm('Clear all tasks and notes across every day?')) {
+      state = {};
+      saveState();
+      render();
+    }
+  });
+
+  // Mouse spotlight glow on cards
+  document.addEventListener('pointermove', (e) => {
+    document.querySelectorAll('.spotlight').forEach((card) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+      card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+    });
+  });
+
+  // Register Service Worker for offline PWA use
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  render();
+})();

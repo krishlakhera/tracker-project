@@ -3,100 +3,109 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#09090b" />
-  <meta name="description" content="Zero-database daily task tracker and 7-day rolling schedule." />
-  <title>GRID // Task & 7-Day Tracker</title>
+  <meta name="theme-color" content="#0a0a0c" />
+  <meta name="description" content="GRID.OS — Minimal offline-first 7-day task and notes tracker." />
+  <title>GRID // Task &amp; 7-Day Tracker</title>
+
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="bg-glow bg-glow-1"></div>
-  <div class="bg-glow bg-glow-2"></div>
+  <div class="ambient-glow glow-lime" aria-hidden="true"></div>
+  <div class="ambient-glow glow-violet" aria-hidden="true"></div>
 
   <main class="app-shell">
-    <header class="topbar">
-      <div>
-        <div class="brand-badge">OFFLINE // LOCALSTORAGE</div>
-        <h1>GRID<span>.OS</span></h1>
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-meta">OFFLINE // LOCALSTORAGE</span>
+        <h1 class="brand-title">GRID<span class="accent-violet">.OS</span></h1>
       </div>
+
       <div class="top-actions">
-        <button id="exportBtn" class="btn-ghost" title="Backup data to JSON">Export</button>
-        <label class="btn-ghost file-label" title="Restore data from JSON">
-          Import
-          <input type="file" id="importInput" accept="application/json" hidden />
-        </label>
-        <button id="resetBtn" class="btn-danger-ghost" title="Delete all saved data">Clear All</button>
+        <button id="exportBtn" class="btn btn-ghost" type="button">Export</button>
+        <label for="importInput" class="btn btn-ghost file-label">Import</label>
+        <input id="importInput" type="file" accept="application/json" hidden />
+        <button id="clearAllBtn" class="btn btn-danger" type="button">Clear All</button>
       </div>
     </header>
 
-    <section class="stats-bar">
-      <div class="stat-card">
-        <span class="stat-label">Selected Day</span>
-        <span class="stat-value" id="selectedDayLabel">Today</span>
+    <!-- Stats Row -->
+    <section class="stats-grid" aria-label="Progress Overview">
+      <div class="card spotlight stat-card">
+        <span class="stat-label">SELECTED DAY</span>
+        <div id="selectedDayLabel" class="stat-value">Today</div>
       </div>
-      <div class="stat-card">
-        <span class="stat-label">Completed</span>
-        <span class="stat-value accent" id="progressText">0 / 0</span>
+
+      <div class="card spotlight stat-card">
+        <span class="stat-label">COMPLETED</span>
+        <div id="completedCount" class="stat-value mono accent-lime">0 / 0</div>
       </div>
-      <div class="stat-card progress-wrap">
-        <div class="progress-track">
-          <div class="progress-fill" id="progressFill"></div>
+
+      <div class="card spotlight progress-card">
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="progressFill" class="progress-fill"></div>
         </div>
+        <span id="progressPercent" class="progress-pct mono">0%</span>
       </div>
     </section>
 
-    <section class="days-strip" id="daysStrip" aria-label="7-day rolling schedule"></section>
+    <!-- 7-Day Selector Strip -->
+    <section id="dayStrip" class="day-strip" aria-label="7-Day Selector"></section>
 
+    <!-- Main Workspace -->
     <section class="workspace-grid">
-      <div class="glass-panel">
-        <div class="panel-head">
-          <h2>Tasks</h2>
-          <div class="filter-pills" id="filterPills">
-            <button data-filter="all" class="pill active">All</button>
-            <button data-filter="active" class="pill">Active</button>
-            <button data-filter="done" class="pill">Done</button>
+      <!-- Tasks Panel -->
+      <div class="card spotlight panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Tasks</h2>
+          <div class="filter-pills" role="tablist" aria-label="Task Filters">
+            <button class="pill active" data-filter="all" type="button">All</button>
+            <button class="pill" data-filter="active" type="button">Active</button>
+            <button class="pill" data-filter="done" type="button">Done</button>
           </div>
         </div>
 
-        <form id="taskForm" class="task-form">
-          <input type="text" id="taskInput" placeholder="Add a task for this day..." autocomplete="off" required />
-          <select id="prioritySelect" aria-label="Priority">
-            <option value="low">Low</option>
-            <option value="mid" selected>Mid</option>
+        <form id="taskForm" class="task-form" autocomplete="off">
+          <input
+            id="taskInput"
+            class="input"
+            type="text"
+            placeholder="Add a task for this day..."
+            required
+          />
+          <select id="prioritySelect" class="select" aria-label="Priority">
             <option value="high">High</option>
+            <option value="mid" selected>Mid</option>
+            <option value="low">Low</option>
           </select>
-          <button type="submit" class="btn-accent">Add</button>
+          <button class="btn btn-lime" type="submit">Add</button>
         </form>
 
-        <ul id="taskList" class="task-list"></ul>
-        <p id="emptyState" class="empty-state">No tasks queued for this day. Drop one above.</p>
+        <ul id="taskList" class="task-list" aria-live="polite"></ul>
+        <p id="emptyState" class="empty-state" hidden>No tasks for this filter yet.</p>
       </div>
 
-      <aside class="glass-panel notes-panel">
-        <div class="panel-head">
-          <h2>Day Notes</h2>
-          <span class="mono-tag" id="saveStatus">SAVED</span>
+      <!-- Day Notes Panel -->
+      <div class="card spotlight panel notes-panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Day Notes</h2>
+          <span id="saveStatus" class="status-badge">SAVED</span>
         </div>
-        <textarea id="dayNotes" placeholder="Time blocks, reminders, brain dump for this day..."></textarea>
-      </aside>
+        <textarea
+          id="dayNotes"
+          class="notes-area"
+          placeholder="Time blocks, reminders, brain dump for this day..."
+        ></textarea>
+      </div>
     </section>
   </main>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-  <div id="confirmModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <h3 id="modalTitle">Are you sure?</h3>
-      <p id="modalMessage">This will permanently wipe all saved tasks and notes in this browser.</p>
-      <div class="modal-actions">
-        <button id="modalCancel" class="btn-ghost">Cancel</button>
-        <button id="modalConfirm" class="btn-danger">Delete</button>
-      </div>
-    </div>
-  </div>
 
   <script src="script.js" defer></script>
 </body>
