@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="description" content="Zero-database daily task tracker and 7-day rolling schedule." />
+  <title>GRID // Task & 7-Day Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <div class="brand-badge">OFFLINE // LOCALSTORAGE</div>
+        <h1>GRID<span>.OS</span></h1>
+      </div>
+      <div class="top-actions">
+        <button id="exportBtn" class="btn-ghost" title="Backup data to JSON">Export</button>
+        <label class="btn-ghost file-label" title="Restore data from JSON">
+          Import
+          <input type="file" id="importInput" accept="application/json" hidden />
+        </label>
+        <button id="resetBtn" class="btn-danger-ghost" title="Delete all saved data">Clear All</button>
+      </div>
+    </header>
+
+    <section class="stats-bar">
+      <div class="stat-card">
+        <span class="stat-label">Selected Day</span>
+        <span class="stat-value" id="selectedDayLabel">Today</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Completed</span>
+        <span class="stat-value accent" id="progressText">0 / 0</span>
+      </div>
+      <div class="stat-card progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="days-strip" id="daysStrip" aria-label="7-day rolling schedule"></section>
+
+    <section class="workspace-grid">
+      <div class="glass-panel">
+        <div class="panel-head">
+          <h2>Tasks</h2>
+          <div class="filter-pills" id="filterPills">
+            <button data-filter="all" class="pill active">All</button>
+            <button data-filter="active" class="pill">Active</button>
+            <button data-filter="done" class="pill">Done</button>
+          </div>
+        </div>
+
+        <form id="taskForm" class="task-form">
+          <input type="text" id="taskInput" placeholder="Add a task for this day..." autocomplete="off" required />
+          <select id="prioritySelect" aria-label="Priority">
+            <option value="low">Low</option>
+            <option value="mid" selected>Mid</option>
+            <option value="high">High</option>
+          </select>
+          <button type="submit" class="btn-accent">Add</button>
+        </form>
+
+        <ul id="taskList" class="task-list"></ul>
+        <p id="emptyState" class="empty-state">No tasks queued for this day. Drop one above.</p>
+      </div>
+
+      <aside class="glass-panel notes-panel">
+        <div class="panel-head">
+          <h2>Day Notes</h2>
+          <span class="mono-tag" id="saveStatus">SAVED</span>
+        </div>
+        <textarea id="dayNotes" placeholder="Time blocks, reminders, brain dump for this day..."></textarea>
+      </aside>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 id="modalTitle">Are you sure?</h3>
+      <p id="modalMessage">This will permanently wipe all saved tasks and notes in this browser.</p>
+      <div class="modal-actions">
+        <button id="modalCancel" class="btn-ghost">Cancel</button>
+        <button id="modalConfirm" class="btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js" defer></script>
+</body>
+</html>
