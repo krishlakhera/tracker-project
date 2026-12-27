@@ -1,0 +1,21 @@
+{
+  "name": "tracker-project",
+  "version": "1.0.0",
+  "description": "A lightweight, zero-database web app for managing daily tasks and a rolling 7-day schedule.",
+  "main": "script.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/krishlakhera/tracker-project.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/krishlakhera/tracker-project/issues"
+  },
+  "homepage": "https://github.com/krishlakhera/tracker-project#readme"
+}
